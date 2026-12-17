@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'animation_frame_controller.dart';
+import 'avatar_images.dart';
 import 'animation_mode_controller.dart';
 import 'blink_controller.dart';
 import 'viseme_controller.dart';
@@ -140,10 +141,10 @@ class _VoxhelmAvatarState extends State<VoxhelmAvatar> {
 
   void _buildSvgCache() {
     if (widget.visemeSet.isPng) {
-      // PNG mode: build Image.network widgets
+      // PNG mode: image widgets from the app-configurable provider
       for (final entry in widget.visemeSet.assets.entries) {
-        _svgCache[entry.key] = Image.network(
-          entry.value,
+        _svgCache[entry.key] = Image(
+          image: AvatarImages.provider(entry.value),
           width: widget.size,
           height: widget.size,
           fit: BoxFit.cover,
@@ -183,8 +184,8 @@ class _VoxhelmAvatarState extends State<VoxhelmAvatar> {
       final frameUrl = frameCtrl.currentFrameUrl;
       if (frameUrl != null) {
         // In non-speaking mode with animation frames, show the cycling frame
-        return Image.network(
-          frameUrl,
+        return Image(
+          image: AvatarImages.provider(frameUrl),
           width: widget.size,
           height: widget.size,
           fit: BoxFit.cover,

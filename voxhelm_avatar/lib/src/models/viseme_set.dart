@@ -15,7 +15,7 @@ enum VisemeMode { svg, png }
 ///
 /// Supports two modes:
 /// - [VisemeMode.svg]: assets are raw SVG strings (rendered with flutter_svg)
-/// - [VisemeMode.png]: assets are image URLs (rendered with Image.network)
+/// - [VisemeMode.png]: assets are image URLs (rendered through AvatarImages.provider)
 class VisemeSet {
   /// Map of viseme key → asset (SVG string or URL).
   final Map<String, String> assets;
@@ -108,7 +108,7 @@ class VisemeSet {
   /// Create a PNG set from a CDN base URL.
   ///
   /// Doesn't download the images — just builds URL references that
-  /// [Image.network] will fetch on demand.
+  /// [AvatarImages.provider] fetches on demand.
   ///
   /// E.g., `fromCdnUrl('https://avatars.voxhelm.com/heads/young_woman')`
   static VisemeSet fromCdnUrl(String baseUrl, {String ext = 'png'}) {
