@@ -171,3 +171,93 @@ voxhelm generate --preset young_woman
 voxhelm speak --head young_woman --text "Hello world"
 voxhelm validate --head young_woman
 ```
+
+## Avatar creator
+
+`package:voxhelm_avatar/avatar_creator.dart` is a drop-in flow for making a
+talking avatar from a text description: the user describes a look, reviews a
+generated portrait (or tries again), approves it, and waits about a minute
+while the lip-sync frames are made. It has no Scaffold, no app bar and no
+dependency on any app state, auth or server: colours and text come from the
+ambient `Theme`, and all generation and storage go through a small interface
+your app implements.
+
+
+
+### Embed it
+
+```dart
+import 'package:voxhelm_avatar/avatar_creator.dart';
+
+final draft = await Navigator.of(context).push<AvatarDraft>(MaterialPageRoute(
+  builder: (context) => Scaffold(
+    appBar: AppBar(title: const Text('Create avatar')),
+    body: AvatarCreator(
+      backend: MyAvatarBackend(api),          // your AvatarCreatorBackend
+      currentAvatarUrl: profile.avatarUrl,    // optional, shown until a new one exists
+      initialDescription: profile.avatarPrompt,
+      onSaved: (d) => Navigator.of(context).pop(d),
+      onCancel: () => Navigator.of(context).pop(),
+    ),
+  ),
+));
+if (draft?.avatarUrl != null) {
+  // Store it / refresh your UI. draft.avatarUrl is the resting frame (sil.png);
+  // the other frames sit beside it, so VisemeSet.fromCdnUrl(dirname) animates it.
+}
+```
+
+| Parameter | Meaning |
+| --- | --- |
+| `backend` (required) | Your `AvatarCreatorBackend`. |
+| `onSaved` (required) | Called once with the result (see below). |
+| `onCancel` | Shows a Cancel button on the first step. |
+| `initialDescription` | Pre-fills the description. |
+| `currentAvatarUrl` | Shown until a new portrait exists. |
+| `suggestions` | Example descriptions shown as chips (`[]` hides them). |
+| `imageProviderBuilder` | Loads preview images; defaults to `AvatarImages.provider`, so a caching builder installed there is used here too. |
+| `pollInterval` | How often a generating draft is polled (default 2 s). |
+| `allowFinishInBackground` | Offer "Finish in background" while frames are made (default true). |
+
+`onSaved` receives an `AvatarDraft` that is:
+
+* `ready`: finished; `avatarUrl` is set.
+* `generatingFrames`: the user chose "Finish in background"; the backend keeps going.
+* `baseReady`: your backend's `finalizeDraft` chose to finish later (for example
+  once the record that will own the avatar has been created).
+
+### Implement the backend
+
+```dart
+abstract class AvatarCreatorBackend {
+  Future<AvatarDraft> createDraft(String description); // start the base portrait
+  Future<AvatarDraft> fetchDraft(String draftId);      // polled while generating
+  Future<AvatarDraft> finalizeDraft(String draftId);   // user approved the base
+}
+```
+
+Throw `AvatarCreatorException('message')` to show a message as is (rate limits,
+"try a different description"); any other error shows a generic "check your
+connection" message, and the user can always retry or go back: the flow has no
+dead ends. Repeated poll failures and generations that never settle (5 minutes)
+end with a message too.
+
+`AvatarDraft.fromJson` reads the JSON shape `{draft_id, status, description,
+progress, total, preview_url, avatar_url, error}` with status names
+`generating_base`, `base_ready`, `generating_frames`, `ready`, `failed`, so an
+HTTP backend is usually a few lines. The generation itself is the Python
+pipeline in this repo (`voxhelm.core.photo_generator`: one text-to-image base,
+then 16 identity-locked edits for the visemes, blink and brows-up frames);
+run it in a worker and serve the PNGs from any static host.
+
+### Custom UI
+
+`AvatarCreatorController` is the same flow without widgets (`generate`,
+`approve`, `startOver`, `stopPolling`, and `phase` / `draft` / `error` /
+`busy` to listen to) if you want a different layout.
+
+### Example and tests
+
+`example/lib/creator_main.dart` is a runnable demo with an in-memory backend
+(`cd example && flutter run -t lib/creator_main.dart`). Tests:
+`test/creator/` (controller and widget) and `example/test/creator_demo_test.dart`.

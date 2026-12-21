@@ -33,3 +33,4 @@ export 'src/viseme_controller.dart';
 export 'src/blink_controller.dart';
 export 'src/models/viseme_set.dart';
 export 'src/models/phoneme_event.dart';
+export 'avatar_creator.dart';
